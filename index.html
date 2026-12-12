@@ -3,146 +3,282 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Analisis Kriminalitas Chicago (2012–2017) | Big Data Project</title>
+    <title>Chicago Crime Analytics (2012–2017)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-page: #FAF9F6;
+            --bg-surface: #FFFFFF;
+            --text-primary: #18181B;
+            --text-secondary: #52525B;
+            --text-muted: #71717A;
+            --border-subtle: #E4E4E7;
+            --accent-warm: #9A3412;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             margin: 0;
             padding: 0;
-            background-color: #f4f6f9;
-            color: #1f2937;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
         }
+
+        .wrapper {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 48px 32px 64px;
+        }
+
+        /* Editorial Minimal Header */
         header {
-            background-color: #1e293b;
-            color: #ffffff;
-            padding: 24px 40px;
+            padding-bottom: 32px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 36px;
         }
+
+        .eyebrow {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent-warm);
+            margin-bottom: 10px;
+        }
+
         header h1 {
-            margin: 0 0 6px 0;
-            font-size: 24px;
+            margin: 0 0 10px 0;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
         }
+
         header p {
             margin: 0;
-            color: #cbd5e1;
-            font-size: 14px;
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 720px;
         }
-        .container {
-            max-width: 1400px;
-            margin: 24px auto;
-            padding: 0 20px;
-        }
-        .kpi-grid {
+
+        .meta-strip {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-        .kpi-card {
-            background: #ffffff;
-            padding: 18px 20px;
+            grid-template-columns: repeat(4, 1fr);
+            border: 1px solid var(--border-subtle);
+            background-color: var(--bg-surface);
             border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            border-left: 4px solid #2563eb;
+            margin-bottom: 48px;
         }
-        .kpi-card span {
+
+        .meta-item {
+            padding: 20px 24px;
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        .meta-item:last-child {
+            border-right: none;
+        }
+
+        .meta-label {
+            display: block;
             font-size: 12px;
-            text-transform: uppercase;
-            color: #64748b;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .meta-value {
+            font-size: 16px;
             font-weight: 600;
+            color: var(--text-primary);
         }
-        .kpi-card h2 {
-            margin: 6px 0 0 0;
-            font-size: 22px;
-            color: #0f172a;
+
+        /* Sections */
+        .section {
+            margin-bottom: 48px;
         }
-        .dashboard-box {
-            background: #ffffff;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+
+        .section-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 18px;
         }
-        footer {
-            text-align: center;
-            padding: 20px;
+
+        .section-header h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+        }
+
+        .section-header span {
             font-size: 13px;
-            color: #64748b;
+            color: var(--text-muted);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+
+        .grid-1 {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+
+        .panel {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 20px 20px 12px;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin: 0 0 14px 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #F4F4F5;
+        }
+
+        .viz-frame {
+            width: 100%;
+            height: 480px;
+            border: none;
+            display: block;
+        }
+
+        .viz-frame.tall {
+            height: 560px;
+        }
+
+        footer {
+            margin-top: 56px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 960px) {
+            .meta-strip {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .meta-item:nth-child(2) {
+                border-right: none;
+            }
+            .meta-item:nth-child(1),
+            .meta-item:nth-child(2) {
+                border-bottom: 1px solid var(--border-subtle);
+            }
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .wrapper {
+                padding: 28px 16px 48px;
+            }
+            .meta-strip {
+                grid-template-columns: 1fr;
+            }
+            .meta-item {
+                border-right: none;
+                border-bottom: 1px solid var(--border-subtle);
+            }
+            .meta-item:last-child {
+                border-bottom: none;
+            }
+            footer {
+                flex-direction: column;
+                gap: 8px;
+            }
         }
     </style>
 </head>
 <body>
 
-<header>
-    <h1>Dashboard Analisis Prediktif &amp; Spasio-Temporal Kejahatan Chicago (2012–2017)</h1>
-    <p>Pipeline Big Data: HDFS Storage &bull; Apache Spark (PySpark MLlib) &bull; Tableau Public</p>
-</header>
+<div class="wrapper">
+    <header>
+        <span class="eyebrow">Proyek Akhir Big Data</span>
+        <h1>Analisis Prediktif dan Deskriptif Kriminalitas Chicago (2012–2017)</h1>
+        <p>Ananda Julia R (20230140046) dan Nachma Olivia (20230140048)</p>
+    </header>
 
-<div class="container">
-    <div class="kpi-grid">
-        <div class="kpi-card">
-            <span>Arsitektur Pemrosesan</span>
-            <h2>HDFS + PySpark</h2>
+    <!-- Bagian 1 -->
+    <section class="section">
+        <div class="section-header">
+            <h2>Evaluasi Model &amp; Sebaran Frekuensi Kategori</h2>
         </div>
-        <div class="kpi-card">
-            <span>Algoritma Klasifikasi</span>
-            <h2>Random Forest</h2>
+        <div class="grid-2">
+            <div class="panel">
+                <h3 class="panel-title">Confusion Matrix Prediksi Kategori</h3>
+                <iframe class="viz-frame" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/EvaluasiModel?:showVizHome=no&:embed=true"></iframe>
+            </div>
+            <div class="panel">
+                <h3 class="panel-title">Distribusi Total per Kategori Kejahatan</h3>
+                <iframe class="viz-frame" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/DistribusiTotalperKategoriKejahatan?:showVizHome=no&:embed=true"></iframe>
+            </div>
         </div>
-        <div class="kpi-card">
-            <span>Jumlah Fitur Input</span>
-            <h2>13 Fitur Kontekstual</h2>
-        </div>
-        <div class="kpi-card">
-            <span>Target Klasifikasi</span>
-            <h2>4 Macro Category</h2>
-        </div>
-    </div>
+    </section>
 
-    <div class="dashboard-box">
-        <!-- Kode Embed Asli Tableau Public -->
-        <div class='tableauPlaceholder' id='viz1796039272950' style='position: relative'>
-            <noscript>
-                <a href='#'>
-                    <img alt='Dashboard Analisis Kriminalitas Chicago (2012–2017)' src='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;Ch&#47;Chicago-Crime-Analytics-Dashboard&#47;Dashboard1&#47;1_rss.png' style='border: none' />
-                </a>
-            </noscript>
-            <object class='tableauViz' style='display:none;'>
-                <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' />
-                <param name='embed_code_version' value='3' />
-                <param name='site_root' value='' />
-                <param name='name' value='Chicago-Crime-Analytics-Dashboard&#47;Dashboard1' />
-                <param name='tabs' value='no' />
-                <param name='toolbar' value='yes' />
-                <param name='static_image' value='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;Ch&#47;Chicago-Crime-Analytics-Dashboard&#47;Dashboard1&#47;1.png' />
-                <param name='animate_transition' value='yes' />
-                <param name='display_static_image' value='yes' />
-                <param name='display_spinner' value='yes' />
-                <param name='display_overlay' value='yes' />
-                <param name='display_count' value='yes' />
-                <param name='language' value='en-US' />
-            </object>
+    <!-- Bagian 2 -->
+    <section class="section">
+        <div class="section-header">
+            <h2>Sebaran Geografis Kriminalitas</h2>
         </div>
-        <script type='text/javascript'>
-            var divElement = document.getElementById('viz1796039272950');
-            var vizElement = divElement.getElementsByTagName('object')[0];
-            if ( divElement.offsetWidth > 800 ) { 
-                vizElement.style.width='100%';
-                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
-            } else if ( divElement.offsetWidth > 500 ) { 
-                vizElement.style.width='100%';
-                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
-            } else { 
-                vizElement.style.width='100%';
-                vizElement.style.height='2027px';
-            }
-            var scriptElement = document.createElement('script');
-            scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
-            vizElement.parentNode.insertBefore(scriptElement, vizElement);
-        </script>
-    </div>
+        <div class="grid-1">
+            <div class="panel">
+                <h3 class="panel-title">Peta Titik Kejadian Kota Chicago</h3>
+                <iframe class="viz-frame tall" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/PetaSebaranKriminalitasChicago?:showVizHome=no&:embed=true"></iframe>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bagian 3 -->
+    <section class="section">
+        <div class="section-header">
+            <h2>Pola Temporal &amp; Siklus Waktu</h2>
+        </div>
+        <div class="grid-2">
+            <div class="panel">
+                <h3 class="panel-title">Tren Musiman Kejadian per Bulan</h3>
+                <iframe class="viz-frame" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/TrenMusimanKejadianperBulan?:showVizHome=no&:embed=true"></iframe>
+            </div>
+            <div class="panel">
+                <h3 class="panel-title">Distribusi Berdasarkan Shift Waktu</h3>
+                <iframe class="viz-frame" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/DistribusiKejahatanBerdasarkanShiftWaktu?:showVizHome=no&:embed=true"></iframe>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bagian 4 -->
+    <section class="section">
+        <div class="section-header">
+            <h2>Konteks Lokasi Kejadian (TKP)</h2>
+        </div>
+        <div class="grid-1">
+            <div class="panel">
+                <h3 class="panel-title">Top Lokasi Kejadian (TKP)</h3>
+                <iframe class="viz-frame tall" src="https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/TopLokasiKejadianTKP?:showVizHome=no&:embed=true"></iframe>
+        </div>
+    </section>
 </div>
-
-<footer>
-    Proyek Akhir Analisis Big Data &mdash; Sumber Data: Chicago Data Portal
-</footer>
 
 </body>
 </html>
