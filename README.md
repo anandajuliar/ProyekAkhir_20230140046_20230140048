@@ -16,7 +16,7 @@ Permasalahan utama dalam analisis kriminalitas perkotaan skala besar adalah ting
 1. Menyimpan dan mengelola dataset catatan kriminalitas Kota Chicago secara terdistribusi menggunakan **HDFS** dan **Apache Hive**.
 2. Melakukan pembersihan data (_spatial bounding box filtering_), normalisasi lokasi kejadian, ekstraksi fitur temporal, dan pengelompokan 15 jenis kejahatan utama menjadi **4 kategori makro** secara paralel menggunakan **PySpark**.
 3. Melatih dan mengevaluasi model klasifikasi multikelas **Random Forest** berbasis pembagian data kronologis (_time-based splitting_) pada **PySpark MLlib** untuk memprediksi kategori kejahatan tanpa kebocoran data (_data leakage_).
-4. Menyajikan temuan analisis deskriptif dan evaluasi model ke dalam dashboard interaktif berbasis web (**Tableau Public** dan portal **HTML/CSS**).
+4. Menyajikan temuan analisis deskriptif dan evaluasi model ke dalam dashboard interaktif berbasis web (**Tableau Public** dan halaman statis **HTML/CSS**).
 
 ---
 
@@ -38,7 +38,7 @@ Permasalahan utama dalam analisis kriminalitas perkotaan skala besar adalah ting
 
 ## 3. Struktur Folder Repositori
 
-Struktur direktori disusun secara modular untuk memisahkan kode pemrosesan, sampel dataset, antarmuka dashboard, dan dokumen laporan:
+Struktur direktori disusun secara modular untuk memisahkan kode pemrosesan, sampel dataset, halaman visualisasi web, dan dokumentasi:
 
 ```text
 ProyekAkhir_20230140046_20230140048/
@@ -47,8 +47,7 @@ ProyekAkhir_20230140046_20230140048/
 │   └── chicago_pipeline_hive.py       # Skrip utama PySpark (Preprocessing, Feature Engineering, Training RF, & Export CSV)
 ├── data/
 │   └── sample_chicago_crimes.csv      # Sampel dataset (100 baris) untuk pengujian skema & replikasi cepat
-├── dashboard/
-│   └── index.html                     # Portal web analitik yang menyematkan 6 visualisasi interaktif Tableau Public
+├── index.html                         # Halaman web statis (HTML/CSS) yang menyematkan 6 visualisasi Tableau Public
 ├── requirements.txt                   # Daftar dependensi library Python
 └── README.md                          # Dokumentasi proyek, dependensi, dan panduan menjalankan kode
 ```
@@ -67,7 +66,7 @@ ProyekAkhir_20230140046_20230140048/
 
 ### B. Dependensi Python (`Python 3.10+`)
 
-Instal library yang tercantum pada `requirements.txt`:
+Instal library yang tercantum pada `requirements.txt` untuk menjalankan pipeline pemrosesan dan pemodelan:
 
 ```bash
 pip install -r requirements.txt
@@ -86,7 +85,7 @@ Isi `requirements.txt`:
 ### Tahap 1: Clone Repositori & Persiapan Direktori Output
 
 ```bash
-git clone https://github.com/anandajuliar/ProyekAkhir_20230140046_20230140048.git
+git clone [https://github.com/anandajuliar/ProyekAkhir_20230140046_20230140048.git](https://github.com/anandajuliar/ProyekAkhir_20230140046_20230140048.git)
 cd ProyekAkhir_20230140046_20230140048
 mkdir -p output
 ```
@@ -128,16 +127,16 @@ spark-submit --master "local[2]" --driver-memory 4g code/chicago_pipeline_hive.p
 1. **Preprocessing & Feature Engineering:** Menyaring koordinat wilayah Kota Chicago (`Latitude` 41.6–42.1, `Longitude` -88.0 s.d. -87.5), membersihkan nilai kosong, mengekstrak fitur waktu (`Hour`, `DayOfWeek`, `Month`, `Is_Weekend`, `Time_Shift`), dan memetakan 15 jenis kejahatan menjadi 4 kelas target (`Macro_Category`).
 2. **Time-Based Splitting:** Membagi dataset secara kronologis menjadi **996.147 baris data latih (2012–2015)** dan **23.926 baris data uji (2016)**.
 3. **Training & Hyperparameter Tuning:** Mengevaluasi 4 konfigurasi _Random Forest Classifier_ dan memilih model terbaik **Exp 4** (`numTrees=100`, `maxDepth=14`, `maxBins=32`, `minInstancesPerNode=5`).
-4. **Export Output:** Menyimpan hasil prediksi penuh ke berkas `output/Chicagofinal7_wsl.csv` (`1.020.073` baris, 15 kolom).
+4. **Export Output:** Menyimpan hasil prediksi ke berkas `output/Chicagofinal7_wsl.csv` sebagai sumber data visualisasi Tableau.
 
-### Tahap 5: Menjalankan Dashboard Visualisasi Interaktif
+### Tahap 5: Membuka Dashboard Visualisasi Interaktif
 
-- **Tautan Dashboard Tableau Public:** [Chicago Crime Analytics Dashboard](https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/Dashboard1)
-- **Menjalankan Portal Web Lokal (`dashboard/index.html`):**
-  ```bash
-  python3 -m http.server 8000 --directory dashboard
-  ```
-  Buka `http://localhost:8000` pada browser untuk mengakses seluruh panel visualisasi (Confusion Matrix, Distribusi Kategori, Peta Sebaran Spasial Chicago, Tren Musiman Bulanan, Distribusi Shift Waktu, dan Top Lokasi TKP).
+Visualisasi dibangun menggunakan **Tableau Public** dan dibungkus dalam berkas web statis murni (`index.html`) berbasis HTML/CSS tanpa memerlukan server Python maupun instalasi _backend_ tambahan:
+
+- **Membuka Halaman Web (`index.html`) Secara Langsung:**
+  1. Pastikan perangkat terhubung ke internet (untuk memuat _embed_ visualisasi dari server Tableau Public).
+  2. Klik dua kali berkas **`index.html`** di direktori utama repositori (atau klik kanan $\rightarrow$ **Open with** $\rightarrow$ pilih browser seperti Google Chrome / Microsoft Edge) untuk melihat seluruh panel visualisasi (Confusion Matrix, Distribusi Kategori, Peta Sebaran Spasial Chicago, Tren Musiman Bulanan, Distribusi Shift Waktu, dan Top Lokasi TKP).
+- **Tautan Langsung Tableau Public:** [Chicago Crime Analytics Dashboard](https://public.tableau.com/views/Chicago-Crime-Analytics-Dashboard/Dashboard1)
 
 ---
 
