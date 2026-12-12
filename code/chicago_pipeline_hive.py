@@ -1,32 +1,50 @@
-import glob, shutil, time
+import glob
+import os
+import shutil
+import time
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, dayofweek, expr, make_date, trim, upper, when
 from pyspark.ml.feature import IndexToString, StringIndexer, VectorAssembler
 from pyspark.ml.classification import RandomForestClassifier
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 
-spark = SparkSession.builder \
-    .appName("ChicagoCrime_HDFSPipeline") \
-    .config("spark.sql.shuffle.partitions", "8") \
+spark = (
+    SparkSession.builder
+    .appName("ChicagoCrime_HDFSPipeline")
+    .config("spark.sql.shuffle.partitions", "8")
     .getOrCreate()
+)
 spark.sparkContext.setLogLevel("WARN")
 
 print("1. Memuat dataset dari HDFS Warehouse (/user/chicago_crime/raw/)...")
-df_raw = spark.read.csv("hdfs://localhost:9000/user/chicago_crime/raw/", header=True, inferSchema=True)
-print(f"Total baris mentah terbaca: {df_raw.count()}")
+hdfs_path = "hdfs://localhost:9000/user/chicago_crime/raw/"
+local_sample_path = "data/sample_chicago_crimes.csv"
+
+try:
+    df_raw = spark.read.csv(hdfs_path, header=True, inferSchema=True)
+    raw_count = df_raw.count()
+except Exception:
+    print(f"   [Info] HDFS tidak aktif/tidak ditemukan, beralih ke dataset lokal: {local_sample_path}")
+    df_raw = spark.read.csv(local_sample_path, header=True, inferSchema=True)
+    raw_count = df_raw.count()
+
+print(f"Total baris mentah terbaca: {raw_count}")
 
 print("2. Preprocessing, Bounding Box Filtering & Seleksi Fitur...")
 df_clean = (
-    df_raw.withColumn("Latitude", expr("try_cast(Latitude as double)"))
-    .withColumn("Longitude", expr("try_cast(Longitude as double)"))
-    .withColumn("District", expr("try_cast(District as int)"))
-    .withColumn("Community Area", expr("try_cast(`Community Area` as int)"))
-    .withColumn("Beat", expr("try_cast(Beat as int)"))
+    df_raw.withColumn("Latitude", col("Latitude").cast("double"))
+    .withColumn("Longitude", col("Longitude").cast("double"))
+    .withColumn("District", col("District").cast("int"))
+    .withColumn("Community Area", col("Community Area").cast("int"))
+    .withColumn("Beat", col("Beat").cast("int"))
     .dropna(subset=[
         "Date", "Primary Type", "Location Description", "Arrest", "Domestic",
         "District", "Community Area", "Beat", "Latitude", "Longitude", "FBI Code"
     ])
-    .filter((col("Latitude") >= 41.6) & (col("Latitude") <= 42.1) & (col("Longitude") >= -88.0) & (col("Longitude") <= -87.5))
+    .filter(
+        (col("Latitude") >= 41.6) & (col("Latitude") <= 42.1) &
+        (col("Longitude") >= -88.0) & (col("Longitude") <= -87.5)
+    )
 )
 
 kategori_valid = [
@@ -38,20 +56,24 @@ kategori_valid = [
 df_clean = df_clean.filter(col("Primary Type").isin(kategori_valid))
 
 top_locations = [
-    r["Location Description"] for r in df_clean.groupBy("Location Description").count().orderBy(col("count").desc()).limit(20).collect()
+    r["Location Description"]
+    for r in df_clean.groupBy("Location Description").count().orderBy(col("count").desc()).limit(20).collect()
 ]
 df_clean = (
-    df_clean.withColumn("Location_Clean", when(col("Location Description").isin(top_locations), col("Location Description")).otherwise("OTHER_LOCATION"))
+    df_clean.withColumn(
+        "Location_Clean",
+        when(col("Location Description").isin(top_locations), col("Location Description")).otherwise("OTHER_LOCATION")
+    )
     .withColumn("Is_Arrest", when(upper(trim(col("Arrest").cast("string"))) == "TRUE", 1).otherwise(0))
     .withColumn("Is_Domestic", when(upper(trim(col("Domestic").cast("string"))) == "TRUE", 1).otherwise(0))
 )
 
 print("3. Ekstraksi Fitur Waktu & Pengelompokan 4 Kategori Makro...")
 df_feature = (
-    df_clean.withColumn("Month", expr("try_cast(split(split(trim(cast(Date as string)), ' ')[0], '/')[0] as int)"))
-    .withColumn("DayOfMonth", expr("try_cast(split(split(trim(cast(Date as string)), ' ')[0], '/')[1] as int)"))
-    .withColumn("Year", expr("try_cast(split(split(trim(cast(Date as string)), ' ')[0], '/')[2] as int)"))
-    .withColumn("Hour", expr("try_cast(split(split(trim(cast(Date as string)), ' ')[1], ':')[0] as int)"))
+    df_clean.withColumn("Month", expr("split(split(trim(cast(Date as string)), ' ')[0], '/')[0]").cast("int"))
+    .withColumn("DayOfMonth", expr("split(split(trim(cast(Date as string)), ' ')[0], '/')[1]").cast("int"))
+    .withColumn("Year", expr("split(split(trim(cast(Date as string)), ' ')[0], '/')[2]").cast("int"))
+    .withColumn("Hour", expr("split(split(trim(cast(Date as string)), ' ')[1], ':')[0]").cast("int"))
     .dropna(subset=["Month", "DayOfMonth", "Year", "Hour"])
     .withColumn("ParsedDate", make_date(col("Year"), col("Month"), col("DayOfMonth")))
     .withColumn("DayOfWeek", dayofweek(col("ParsedDate")))
@@ -90,6 +112,13 @@ print("5. Executing Time-Based Data Splitting...")
 max_year = data_ml.agg({"Year": "max"}).collect()[0][0]
 train_data = data_ml.filter(col("Year") < max_year).cache()
 test_data = data_ml.filter(col("Year") >= max_year).cache()
+
+if train_data.count() == 0 or test_data.count() == 0:
+    print("   [Info] Dataset hanya mencakup 1 tahun (mode sampel), beralih ke randomSplit 80:20.")
+    train_data, test_data = data_ml.randomSplit([0.8, 0.2], seed=42)
+    train_data.cache()
+    test_data.cache()
+
 print(f"Tahun Uji (Test Year): {max_year} | Train: {train_data.count()} | Test: {test_data.count()}")
 
 print("\n6. Memulai Eksperimen Hyperparameter Tuning Random Forest...")
@@ -108,20 +137,56 @@ best_acc, best_predictions, best_exp_name = -1.0, None, ""
 print("=" * 95)
 for cfg in param_grid:
     t0 = time.time()
-    rf = RandomForestClassifier(labelCol="label", featuresCol="features", numTrees=cfg["numTrees"], maxDepth=cfg["maxDepth"], maxBins=cfg["maxBins"], minInstancesPerNode=cfg["minInstances"], featureSubsetStrategy="sqrt", seed=42)
+    rf = RandomForestClassifier(
+        labelCol="label",
+        featuresCol="features",
+        numTrees=cfg["numTrees"],
+        maxDepth=cfg["maxDepth"],
+        maxBins=cfg["maxBins"],
+        minInstancesPerNode=cfg["minInstances"],
+        featureSubsetStrategy="sqrt",
+        seed=42,
+    )
     preds = rf.fit(train_data).transform(test_data)
-    acc, prec, rec, f1 = eval_acc.evaluate(preds)*100, eval_prec.evaluate(preds)*100, eval_rec.evaluate(preds)*100, eval_f1.evaluate(preds)*100
-    print(f"{cfg['nama']:<22} | Trees={cfg['numTrees']:<3} Depth={cfg['maxDepth']:<2} MinInst={cfg['minInstances']} -> Acc: {acc:.2f}% | Prec: {prec:.2f}% | Rec: {rec:.2f}% | F1: {f1:.2f}% | ({time.time()-t0:.1f}s)")
+    acc = eval_acc.evaluate(preds) * 100
+    prec = eval_prec.evaluate(preds) * 100
+    rec = eval_rec.evaluate(preds) * 100
+    f1 = eval_f1.evaluate(preds) * 100
+    print(
+        f"{cfg['nama']:<22} | Trees={cfg['numTrees']:<3} Depth={cfg['maxDepth']:<2} MinInst={cfg['minInstances']} "
+        f"-> Acc: {acc:.2f}% | Prec: {prec:.2f}% | Rec: {rec:.2f}% | F1: {f1:.2f}% | ({time.time()-t0:.1f}s)"
+    )
     if acc > best_acc:
         best_acc, best_predictions, best_exp_name = acc, preds, cfg["nama"]
 
 print("=" * 95)
 print(f"Model Terbaik: {best_exp_name} dengan Akurasi {best_acc:.2f}%\n")
 
-predictions_final = IndexToString(inputCol="prediction", outputCol="Predicted_Macro_Category", labels=indexer_model.labels).transform(best_predictions)
-temp_dir, final_csv = "/tmp/chicago_tableau_out", "/mnt/c/Users/nachm/Downloads/Chicagofinal7_wsl.csv"
-predictions_final.select("Date", "Year", "Month", "Time_Shift", "District", "Community Area", "Beat", "Location_Clean", "Is_Domestic", "Is_Arrest", "Latitude", "Longitude", "Macro_Category", "Predicted_Macro_Category").sample(fraction=0.1, seed=42).coalesce(1).write.csv(temp_dir, header=True, mode="overwrite")
+predictions_final = IndexToString(
+    inputCol="prediction",
+    outputCol="Predicted_Macro_Category",
+    labels=indexer_model.labels
+).transform(best_predictions)
+
+os.makedirs("output", exist_ok=True)
+temp_dir = "output/_tmp_tableau_out"
+final_csv = "output/Chicagofinal7_wsl.csv"
+
+(
+    predictions_final.select(
+        "Date", "Year", "Month", "Time_Shift", "District", "Community Area",
+        "Beat", "Location_Clean", "Is_Domestic", "Is_Arrest", "Latitude",
+        "Longitude", "Macro_Category", "Predicted_Macro_Category"
+    )
+    .sample(fraction=0.1, seed=42)
+    .coalesce(1)
+    .write.csv(temp_dir, header=True, mode="overwrite")
+)
+
+if os.path.exists(final_csv):
+    os.remove(final_csv)
 shutil.move(glob.glob(f"{temp_dir}/part-*.csv")[0], final_csv)
 shutil.rmtree(temp_dir, ignore_errors=True)
-print(f"SELESAI! File CSV siap dipakai di Tableau:\n{final_csv}")
+
+print(f"SELESAI! File CSV siap dipakai di Tableau:\n{os.path.abspath(final_csv)}")
 spark.stop()
